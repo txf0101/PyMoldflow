@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "moldflow-kit"
+version = "0.2.0"
+description = "Bilingual (English/Chinese) Python wrapper for Autodesk Moldflow Insight automation, mesh/XML parsing, and ML-ready dataset export."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.8"
+dependencies = [
+    "numpy>=1.20",
+    "pywin32; platform_system == 'Windows'",
+]
+keywords = ["moldflow", "injection-molding", "cae", "automation", "surrogate-modeling"]
+
+[project.optional-dependencies]
+cad = ["cadquery", "scipy"]
+dev = ["pytest>=7.0"]
+
+[project.urls]
+Homepage = "https://github.com/txf0101/PyMoldflow"
+Repository = "https://github.com/txf0101/PyMoldflow"
+
+[tool.setuptools]
+packages = ["moldflow_kit"]
+
+[tool.setuptools.package-dir]
+moldflow_kit = "."

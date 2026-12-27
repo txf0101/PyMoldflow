@@ -1,0 +1,28 @@
+# Python cache & build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Local simulation & temporary directories
+tmp_e2e/
+tmp_batch_demo/
+_tmp_solve/
+*.sdy
+*.mpi
+*.udb
+*.log
+*.pat
+*.xml
+*.npz
+*.step
+*.stp
+*.csv
+
+# Editor / OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,145 @@
+"""
+moldflow_kit — 面向注塑仿真的中英双语 Moldflow Python 封装库 (v0.2.0)。
+
+快速上手:
+    from moldflow_kit import MoldflowSession, verify_npz
+    # 或中文接口:
+    from moldflow_kit import 模流会话, 验收数据包
+"""
+
+__version__ = "0.2.0"
+
+from .constants import (
+    ANALYSIS_SEQUENCES,
+    DEFAULT_RUNSTUDY_EXE,
+    DEFAULT_STUDYRLT_EXE,
+    MESH_TYPE_MAP,
+    PROCESS_FIELDS,
+    PROP_FILL_PROCESS,
+    PROP_INJECTION_LOCATION,
+    PROP_MATERIAL,
+    RESULT_CATALOG,
+    RESULT_DATA_IDS,
+    find_moldflow_exe,
+)
+from .geometry import (
+    cyl_surface_pt,
+    export_step,
+    make_cyl_arc,
+    make_rect,
+    make_spherical_dome,
+    make_square,
+    make_triangle,
+    sample_lhs,
+)
+from .parsers import (
+    align_fields_to_nodes,
+    align_transient_to_ids,
+    align_vector_to_nodes,
+    export_xml_via_studyrlt,
+    find_nearest_node,
+    parse_pat_mesh,
+    parse_pat_mesh_all,
+    parse_xml_nodal,
+    parse_xml_transient,
+    parse_xml_vector,
+    parse_xml_xy_curve,
+    verify_npz,
+)
+from .session import MoldflowSession, MoldflowStudy
+from .zh import (
+    中文分析序列映射,
+    中文物理场映射,
+    中文网格映射,
+    圆柱表面坐标,
+    导出STEP,
+    对齐物理场,
+    对齐矢量场,
+    对齐瞬态场,
+    拉丁超立方采样,
+    查找最近节点,
+    查找模流程序,
+    模流会话,
+    模流方案,
+    生成三角板,
+    生成圆柱弧板,
+    生成方板,
+    生成球冠穹顶,
+    生成长方板,
+    离线提取XML,
+    解析全网格,
+    解析曲线XML,
+    解析矢量场XML,
+    解析瞬态场XML,
+    解析结果XML,
+    解析网格,
+    验收数据包,
+)
+
+__all__ = [
+    "__version__",
+    # 核心会话与方案
+    "MoldflowSession",
+    "MoldflowStudy",
+    # 常量与自动探测
+    "find_moldflow_exe",
+    "DEFAULT_RUNSTUDY_EXE",
+    "DEFAULT_STUDYRLT_EXE",
+    "ANALYSIS_SEQUENCES",
+    "MESH_TYPE_MAP",
+    "PROCESS_FIELDS",
+    "PROP_FILL_PROCESS",
+    "PROP_MATERIAL",
+    "PROP_INJECTION_LOCATION",
+    "RESULT_CATALOG",
+    "RESULT_DATA_IDS",
+    # 离线解析、提取与验收
+    "parse_pat_mesh",
+    "parse_pat_mesh_all",
+    "parse_xml_nodal",
+    "parse_xml_vector",
+    "parse_xml_transient",
+    "parse_xml_xy_curve",
+    "export_xml_via_studyrlt",
+    "find_nearest_node",
+    "align_fields_to_nodes",
+    "align_vector_to_nodes",
+    "align_transient_to_ids",
+    "verify_npz",
+    # 参数化建模与实验设计 (可选依赖 cadquery / scipy)
+    "make_square",
+    "make_rect",
+    "make_triangle",
+    "make_cyl_arc",
+    "cyl_surface_pt",
+    "make_spherical_dome",
+    "export_step",
+    "sample_lhs",
+    # 中文双语接口
+    "模流会话",
+    "模流方案",
+    "中文物理场映射",
+    "中文网格映射",
+    "中文分析序列映射",
+    "解析网格",
+    "解析全网格",
+    "解析结果XML",
+    "解析矢量场XML",
+    "解析瞬态场XML",
+    "解析曲线XML",
+    "离线提取XML",
+    "查找最近节点",
+    "对齐物理场",
+    "对齐矢量场",
+    "对齐瞬态场",
+    "验收数据包",
+    "查找模流程序",
+    "生成方板",
+    "生成长方板",
+    "生成三角板",
+    "生成圆柱弧板",
+    "圆柱表面坐标",
+    "生成球冠穹顶",
+    "导出STEP",
+    "拉丁超立方采样",
+]
