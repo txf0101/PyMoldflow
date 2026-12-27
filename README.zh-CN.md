@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/assets/logo.svg" width="360" alt="moldflow-kit">
-</p>
+<h1 align="center">moldflow-kit</h1>
 
 <p align="center"><strong>面向 Autodesk Moldflow Insight 自动化、多网格解析与机器学习数据集导出的中英双语 Python SDK</strong></p>
 
