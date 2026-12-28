@@ -290,9 +290,197 @@ def test_real_benchmark_if_present():
     print("REAL BENCHMARK REGRESSION PASSED:", rep)
 
 
+def test_v030_dataset_batch_and_audit():
+    import csv
+    from moldflow_kit import (
+        __version__,
+        三角板浇口坐标,
+        圆柱弧板浇口坐标,
+        批量求解数据集,
+        方板浇口坐标,
+        球冠浇口坐标,
+        球冠表面坐标,
+        生成薄板数据集清单,
+        长方板浇口坐标,
+        验收并统计数据集,
+    )
+    assert __version__ == "0.4.0"
+
+    # 1) 浇口与曲面坐标中英文标签一致性
+    assert 方板浇口坐标(150.0, 2.0, "中心") == 方板浇口坐标(150.0, 2.0, "Center") == (0.0, 0.0, 1.0)
+    assert 方板浇口坐标(150.0, 2.0, "边中点") == 方板浇口坐标(150.0, 2.0, "EdgeMid")
+    assert 长方板浇口坐标(180.0, 60.0, 2.0, "短边") == 长方板浇口坐标(180.0, 60.0, 2.0, "ShortEdge")
+    tri_pts = [(-50.0, -30.0), (50.0, -30.0), (0.0, 60.0)]
+    assert 三角板浇口坐标(tri_pts, 2.0, "顶角") == 三角板浇口坐标(tri_pts, 2.0, "Vertex")
+    assert 圆柱弧板浇口坐标(150.0, 100.0, 143.24, 2.0, "弧端") == 圆柱弧板浇口坐标(150.0, 100.0, 143.24, 2.0, "ArcEnd")
+    assert 球冠表面坐标(100.0, 2.0, 0.0, 0.0) == (0.0, 0.0, 1.0)
+    assert 球冠浇口坐标(75.0, 150.0, 2.0, "中环", phi=0.5) == 球冠浇口坐标(75.0, 150.0, 2.0, "MidRing", phi=0.5)
+
+    # 2) Mock 批量求解 + 断点续跑 + 异常 COM 自动重连 + 验收报告
+    events = {"connects": 0, "solves": 0, "closes": 0}
+
+    class MockStudy:
+        def __init__(self, cid, fail=False):
+            self.cid = cid
+            self.fail = fail
+
+        def mesh_summary(self):
+            return {"n_nodes": 5, "n_tris": 1, "max_aspect_ratio": 2.5, "match_ratio_pct": 95.0}
+
+        def set_gate_nearest(self, x, y, z, pat_path=None):
+            return {"gate_node_id": 1, "gate_xyz_mm": [x, y, z], "snap_err_mm": 0.1}
+
+        def set_process(self, **kwargs):
+            return True
+
+        def solve(self, timeout=300):
+            events["solves"] += 1
+            if self.fail:
+                raise RuntimeError("Simulated COM disconnect")
+            return {"solve_sec": 1.2}
+
+        def export_npz(self, out_npz, fields=(), xy_curves=(), extra_meta=None, **kwargs):
+            os.makedirs(os.path.dirname(out_npz), exist_ok=True)
+            xy = np.column_stack([np.linspace(0, 1, 6), np.linspace(1e6, 5e6, 6)]).astype(np.float32)
+            payload = {
+                "node_ids": np.arange(1, 6, dtype=np.int32),
+                "coords_mm": np.zeros((5, 3), dtype=np.float32),
+                "triangles": np.array([[0, 1, 2]], dtype=np.int32),
+                "gate_node_id": np.int32(1),
+                "gate_xyz_mm": np.array([0.0, 0.0, 1.0], dtype=np.float32),
+                "melt_temp_c": np.float32(220.0),
+                "mold_temp_c": np.float32(45.0),
+                "inj_time_s": np.float32(1.2),
+                "fill_time_s": np.linspace(0.0, 1.2, 5, dtype=np.float32),
+                "pressure_vp_mpa": np.array([15.0, 12.0, 9.0, 6.0, 2.0], dtype=np.float32),
+                "temp_front_c": np.full(5, 218.0, dtype=np.float32),
+                "inlet_pressure_curve": xy,
+                "clamp_force_curve": xy,
+            }
+            if extra_meta:
+                payload.update(extra_meta)
+            np.savez_compressed(out_npz, **payload)
+
+        def close(self):
+            return None
+
+    class MockSession:
+        def __init__(self):
+            self.failed_once = False
+
+        def connect(self):
+            events["connects"] += 1
+            return self
+
+        def close(self):
+            events["closes"] += 1
+
+        def new_study(self, case_id, **kwargs):
+            # 让第 2 案首次失败，验证 COM 断连自动重连并继续跑第 3 案
+            fail = (case_id == "c02" and events["connects"] == 1)
+            return MockStudy(case_id, fail=fail)
+
+    with tempfile.TemporaryDirectory() as td:
+        # 2a) 若环境有 scipy，测试声明式清单生成（导出模型=False）
+        try:
+            import scipy  # noqa: F401
+            plan_rows = 生成薄板数据集清单(
+                输出目录=os.path.join(td, "doe"),
+                几何分类配置=[{
+                    "形状": "方板", "分类目录": "01_square", "中文名": "方板",
+                    "样本数": 4, "随机种子": 1,
+                    "标准尺寸": {"L": 150.0, "t": 2.0},
+                    "几何范围": {"L": (100.0, 180.0), "t": (1.5, 2.5), "u": (-0.5, 0.5), "v": (-0.5, 0.5)},
+                    "浇口分布": ["中心", "边中点", "角部", "偏置"],
+                }],
+                工艺边界={"melt_temp": (200.0, 240.0), "mold_temp": (30.0, 60.0), "inj_time": (0.5, 2.0)},
+                标准工艺={"melt_temp": 220.0, "mold_temp": 45.0, "inj_time": 1.2},
+                导出模型=False,
+                写入清单=True,
+            )
+            assert len(plan_rows) == 4
+            assert os.path.isfile(os.path.join(td, "doe", "manifest_plan.csv"))
+            assert os.path.isfile(os.path.join(td, "doe", "cad", "01_square", "category_plan.csv"))
+        except ImportError:
+            print("SKIP 生成薄板数据集清单 test (scipy not installed in this env)")
+
+        # 2b) Mock 批量求解 + 断连重连
+        plan_csv = os.path.join(td, "plan.csv")
+        cols = ["case_id", "category", "category_zh", "sub_type", "dims", "thickness", "gate_tag",
+                "target_gate_x", "target_gate_y", "target_gate_z", "material", "melt_temp", "mold_temp", "inj_time", "step_path"]
+        with open(plan_csv, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=cols)
+            w.writeheader()
+            for cid in ("c01", "c02", "c03"):
+                w.writerow({
+                    "case_id": cid, "category": "01_square", "category_zh": "方板",
+                    "sub_type": "square", "dims": "150x150", "thickness": "2.0", "gate_tag": "Center",
+                    "target_gate_x": "0", "target_gate_y": "0", "target_gate_z": "1",
+                    "material": "PP", "melt_temp": "220", "mold_temp": "45", "inj_time": "1.2",
+                    "step_path": os.path.join(td, f"{cid}.step"),
+                })
+
+        work_dir = os.path.join(td, "work")
+        r1 = 批量求解数据集(plan_csv, work_dir, 重连等待秒=0.0, 会话工厂=MockSession)
+        assert r1["ok"] == 2 and r1["error"] == 1 and events["connects"] >= 2
+        assert os.path.isfile(os.path.join(work_dir, "exports", "01_square", "category_manifest.csv"))
+
+        # 2c) 再次运行断点续跑：跳过 c01/c03，仅重跑失败的 c02
+        solves_before = events["solves"]
+        r2 = 批量求解数据集(plan_csv, work_dir, 重连等待秒=0.0, 会话工厂=MockSession)
+        assert r2["ok"] == 3 and r2["error"] == 0 and (events["solves"] - solves_before) == 1
+
+        # 2d) 全量验收报告
+        rep = 验收并统计数据集(work_dir, 打印报告=False)
+        assert rep["total"] == 3 and len(rep["missing_npz"]) == 0
+        assert len(rep["bad_keys"]) == 0 and len(rep["bad_curves"]) == 0
+        assert os.path.isfile(rep["summary_md_path"])
+
+        # 2e) v0.4.0 洁净几何缓存合成测试（若安装 scipy）
+        try:
+            import json
+            import scipy  # noqa: F401
+            from moldflow_kit import 预计算洁净几何缓存
+            syn_npz = os.path.join(td, "syn_v35.npz")
+            pos_m = np.array([
+                [0.0, 0.0, 0.001], [0.05, 0.0, 0.001], [0.0, 0.05, 0.001], [0.05, 0.05, 0.001],
+                [0.0, 0.0, -0.001], [0.05, 0.0, -0.001], [0.0, 0.05, -0.001], [0.05, 0.05, -0.001],
+            ], dtype=np.float32)
+            tris = np.array([
+                [0, 1, 2], [1, 3, 2],
+                [4, 6, 5], [5, 6, 7],
+            ], dtype=np.int64)
+            paired = np.array([[0, 4], [1, 5], [2, 6], [3, 7]], dtype=np.int64)
+            np.savez_compressed(
+                syn_npz,
+                pos_m=pos_m,
+                triangles=tris,
+                cavity_node_mask=np.ones(8, dtype=np.float32),
+                node_thickness_m=np.full(8, 0.002, dtype=np.float32),
+                inj_node_indices=np.array([0], dtype=np.int64),
+                tri_match_status=np.ones(4, dtype=np.int64),
+                paired_node_edges=paired,
+                nom_fill_s=np.float32(1.0),
+                geodesic_dist_m=np.linspace(0.0, 0.07, 8, dtype=np.float32),
+                target_fill_time_1610_s=np.array([0.0, 0.5, 0.5, 1.0, 0.0, 0.5, 0.5, 1.0], dtype=np.float32),
+            )
+            mf_p = os.path.join(td, "mf.json")
+            with open(mf_p, "w", encoding="utf-8") as f:
+                json.dump({"studies": [{"study_uid": "syn_01", "npz_path": syn_npz}]}, f)
+            cg_dir = os.path.join(td, "cg_cache")
+            cg_sum = 预计算洁净几何缓存(mf_p, cg_dir, 最低体积分数R2=None)
+            assert cg_sum["n_studies"] == 1 and os.path.isfile(os.path.join(cg_dir, "syn_01.npz"))
+            with np.load(os.path.join(cg_dir, "syn_01.npz")) as cg:
+                assert cg["d_geo_m"][0] == 0.0 and cg["d_geo_m"][4] == 0.0  # 双壁面同步门源
+                assert cg["clean_paired_edges"].shape[0] == 4
+        except ImportError:
+            print("SKIP clean_geom test (scipy not installed in this env)")
+
+
 if __name__ == "__main__":
     test_mixed_pat_and_xml_parsers()
     test_bilingual_mappings_and_exe_discovery()
     test_optional_cad_and_lhs()
+    test_v030_dataset_batch_and_audit()
     test_real_benchmark_if_present()
-    print("ALL v0.2.0 OFFLINE TESTS PASSED!")
+    print("ALL v0.4.0 OFFLINE TESTS PASSED!")

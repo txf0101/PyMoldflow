@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.8%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/Windows-COM-0078D4?logo=windows&amp;logoColor=white" alt="Windows COM">
-  <img src="https://img.shields.io/badge/Version-0.2.0-12B886" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/Version-0.4.0-12B886" alt="Version 0.4.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-F59E0B" alt="License MIT"></a>
 </p>
 
@@ -62,6 +62,22 @@ with MoldflowSession() as mf:
 print(verify_npz("./out_01/demo_01.npz"))
 ```
 
+**Dataset pipeline (DoE → batch solve → audit → clean geometry, v0.4.0)**
+
+```python
+from moldflow_kit import (
+    audit_dataset,
+    build_clean_geom_cache,
+    build_thin_plate_dataset,
+    run_batch_solve,
+)
+
+build_thin_plate_dataset("./my_ds", categories, process_bounds, std_process)
+run_batch_solve("./my_ds/manifest_plan.csv", "./my_ds")          # resume + COM auto-reconnect + per-category CSVs
+audit_dataset("./my_ds")                                         # integrity & quantile report -> DATASET_SUMMARY.md
+build_clean_geom_cache("./my_ds/data_v35/thin_plate_v35_manifest.json", "./my_ds/data_v35/clean_geom_cache")
+```
+
 **CAD + LHS (optional)**
 
 ```python
@@ -87,6 +103,7 @@ print(verify_npz("./out_01/demo_01.npz"))          # OK / SHORT_SHOT / OVER_PRES
 - Keep `case_id` and paths passed to Moldflow ASCII-only.
 - Sequences (`Fill`, `Fill+Pack`, `Fill+Pack+Warp`, `Cool+Flow+Warp`) and custom `.udb` materials (`study.set_material(...)`) are built in; non-ASCII `.udb` paths auto-copy to ASCII temp.
 - DualDomain (`ELDT`) and 3D (`NDDT`) result IDs are separated in [constants.py](constants.py) (e.g. frozen layer `1490`/`1491`, shrinkage `1480`/`1620`, mold wall temp `5111`/`5702`).
+- v0.4.0 adds surface/gate helpers (`dome_surface_pt`, `gate_on_*`) and declarative DoE planning in [geometry.py](geometry.py), resilient batch execution + dataset auditing in [batch.py](batch.py), and offline Data V3.5 / isotropic 2-ring unfolded geodesic caching in [ml_export.py](ml_export.py) (`export_v35_and_priors` requires `plm_root` or `MOLDFLOW_KIT_PLM_ROOT`).
 - A full Chinese API (same implementation) lives in [zh.py](zh.py) — see [README.zh-CN.md](README.zh-CN.md).
 
 ## Test & License

@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.8%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/Windows-COM-0078D4?logo=windows&amp;logoColor=white" alt="Windows COM">
-  <img src="https://img.shields.io/badge/Version-0.2.0-12B886" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/Version-0.4.0-12B886" alt="Version 0.4.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-F59E0B" alt="License MIT"></a>
 </p>
 
@@ -62,6 +62,21 @@ with 模流会话() as 模流:
 print(验收数据包("./out_01/demo_01.npz"))
 ```
 
+**数据集 DoE 生成、通宵批量求解、全量验收与训练缓存导出（v0.4.0）**
+
+```python
+from moldflow_kit import (
+    生成薄板数据集清单, 批量求解数据集, 验收并统计数据集,
+    导出训练数据与先验缓存, 预计算洁净几何缓存,
+)
+
+生成薄板数据集清单(输出目录="./my_ds", 几何分类配置=配置表, 工艺边界=工艺边界, 标准工艺=标准工艺)
+批量求解数据集(计划表="./my_ds/manifest_plan.csv", 工作目录="./my_ds")  # 内置断点续跑与 COM 断连自愈
+验收并统计数据集(工作目录="./my_ds")                                     # 自动校验并写出 DATASET_SUMMARY.md
+导出训练数据与先验缓存(数据源列表=数据源, 输出目录="./my_ds/data_v35")     # 转 Data V3.5 + Hele-Shaw 先验
+预计算洁净几何缓存(清单路径="./my_ds/data_v35/thin_plate_v35_manifest.json", 缓存目录="./my_ds/data_v35/clean_geom_cache")
+```
+
 **建模 + 拉丁超立方采样（可选）**
 
 ```python
@@ -87,6 +102,7 @@ print(验收数据包("./out_01/demo_01.npz"))         # 自动判 OK / SHORT_SH
 - Python 代码可用中文，但传给 Moldflow 的 `算例名` 和文件路径保持纯英文/数字。
 - 内置 `纯充填`、`充填+保压`、`充填+保压+翘曲`、`冷却+充填+保压+翘曲` 序列与自定义 `.udb` 材料切换（`方案.选择材料(...)`，中文路径自动转存）。
 - DD 与 3D 官方结果 ID 已在 [constants.py](constants.py) 严格分开（冻结层 `1490`/`1491`、体积收缩 `1480`/`1620`、冷却模壁温度 `5111`/`5702`）。
+- v0.4.0 新增：曲面/浇口坐标辅助与声明式 DoE 规划（[geometry.py](geometry.py)）、带断点续跑与 COM 断连自愈的批量引擎及全量验收报告（[batch.py](batch.py)），以及离线 Data V3.5 导出与 2 环展开各向同性洁净几何缓存（[ml_export.py](ml_export.py)，调用 `导出训练数据与先验缓存` 需传入 `plm根目录` 或设置 `MOLDFLOW_KIT_PLM_ROOT`）。
 - 完整英文与中文方法映射见 [zh.py](zh.py)，两者共用同一底层实现，可混用。
 
 ## 测试与许可

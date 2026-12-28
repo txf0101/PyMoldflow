@@ -1,5 +1,5 @@
 """
-moldflow_kit — 面向注塑仿真的中英双语 Moldflow Python 封装库 (v0.2.0)。
+moldflow_kit — 面向注塑仿真的中英双语 Moldflow Python 封装库 (v0.4.0)。
 
 快速上手:
     from moldflow_kit import MoldflowSession, verify_npz
@@ -7,7 +7,15 @@ moldflow_kit — 面向注塑仿真的中英双语 Moldflow Python 封装库 (v0
     from moldflow_kit import 模流会话, 验收数据包
 """
 
-__version__ = "0.2.0"
+__version__ = "0.4.0"
+
+from .batch import LEDGER_COLUMNS, audit_dataset, run_batch_solve
+from .ml_export import (
+    DEFAULT_PLM_ROOT,
+    build_clean_geom_cache,
+    compute_clean_geom_for_npz,
+    export_v35_and_priors,
+)
 
 from .constants import (
     ANALYSIS_SEQUENCES,
@@ -23,8 +31,16 @@ from .constants import (
     find_moldflow_exe,
 )
 from .geometry import (
+    PLAN_COLUMNS,
+    build_thin_plate_dataset,
     cyl_surface_pt,
+    dome_surface_pt,
     export_step,
+    gate_on_cyl_arc,
+    gate_on_dome,
+    gate_on_rect,
+    gate_on_square,
+    gate_on_triangle,
     make_cyl_arc,
     make_rect,
     make_spherical_dome,
@@ -56,16 +72,25 @@ from .zh import (
     对齐物理场,
     对齐矢量场,
     对齐瞬态场,
+    批量求解数据集,
+    导出训练数据与先验缓存,
     拉丁超立方采样,
+    方板浇口坐标,
     查找最近节点,
     查找模流程序,
     模流会话,
     模流方案,
+    球冠浇口坐标,
+    球冠表面坐标,
     生成三角板,
     生成圆柱弧板,
     生成方板,
     生成球冠穹顶,
+    生成薄板数据集清单,
     生成长方板,
+    三角板浇口坐标,
+    圆柱弧板浇口坐标,
+    长方板浇口坐标,
     离线提取XML,
     解析全网格,
     解析曲线XML,
@@ -73,6 +98,9 @@ from .zh import (
     解析瞬态场XML,
     解析结果XML,
     解析网格,
+    计算单案洁净几何,
+    预计算洁净几何缓存,
+    验收并统计数据集,
     验收数据包,
 )
 
@@ -107,14 +135,31 @@ __all__ = [
     "align_transient_to_ids",
     "verify_npz",
     # 参数化建模与实验设计 (可选依赖 cadquery / scipy)
+    "PLAN_COLUMNS",
     "make_square",
     "make_rect",
     "make_triangle",
     "make_cyl_arc",
     "cyl_surface_pt",
     "make_spherical_dome",
+    "dome_surface_pt",
+    "gate_on_square",
+    "gate_on_rect",
+    "gate_on_triangle",
+    "gate_on_cyl_arc",
+    "gate_on_dome",
+    "build_thin_plate_dataset",
     "export_step",
     "sample_lhs",
+    # 批量求解、断点续跑与全量验收
+    "LEDGER_COLUMNS",
+    "run_batch_solve",
+    "audit_dataset",
+    # 训练数据离线导出与洁净几何缓存
+    "DEFAULT_PLM_ROOT",
+    "export_v35_and_priors",
+    "compute_clean_geom_for_npz",
+    "build_clean_geom_cache",
     # 中文双语接口
     "模流会话",
     "模流方案",
@@ -140,6 +185,18 @@ __all__ = [
     "生成圆柱弧板",
     "圆柱表面坐标",
     "生成球冠穹顶",
+    "球冠表面坐标",
+    "方板浇口坐标",
+    "长方板浇口坐标",
+    "三角板浇口坐标",
+    "圆柱弧板浇口坐标",
+    "球冠浇口坐标",
+    "生成薄板数据集清单",
+    "批量求解数据集",
+    "验收并统计数据集",
+    "导出训练数据与先验缓存",
+    "计算单案洁净几何",
+    "预计算洁净几何缓存",
     "导出STEP",
     "拉丁超立方采样",
 ]

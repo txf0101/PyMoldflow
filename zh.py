@@ -7,10 +7,24 @@ moldflow_kit 中文兼容层（保留全部底层英文 API，支持纯中文或
 
 from __future__ import annotations
 
+from .batch import audit_dataset, run_batch_solve
 from .constants import find_moldflow_exe
+from .ml_export import (
+    DEFAULT_PLM_ROOT,
+    build_clean_geom_cache,
+    compute_clean_geom_for_npz,
+    export_v35_and_priors,
+)
 from .geometry import (
+    build_thin_plate_dataset,
     cyl_surface_pt,
+    dome_surface_pt,
     export_step,
+    gate_on_cyl_arc,
+    gate_on_dome,
+    gate_on_rect,
+    gate_on_square,
+    gate_on_triangle,
     make_cyl_arc,
     make_rect,
     make_spherical_dome,
@@ -107,8 +121,126 @@ from .session import MoldflowSession, MoldflowStudy
 生成圆柱弧板 = make_cyl_arc
 圆柱表面坐标 = cyl_surface_pt
 生成球冠穹顶 = make_spherical_dome
+球冠表面坐标 = dome_surface_pt
+方板浇口坐标 = gate_on_square
+长方板浇口坐标 = gate_on_rect
+三角板浇口坐标 = gate_on_triangle
+圆柱弧板浇口坐标 = gate_on_cyl_arc
+球冠浇口坐标 = gate_on_dome
 导出STEP = export_step
 拉丁超立方采样 = sample_lhs
+
+
+def 生成薄板数据集清单(
+    输出目录: str,
+    几何分类配置: list[dict],
+    工艺边界: dict[str, tuple[float, float]],
+    标准工艺: dict[str, float],
+    材料: str = "Generic PP : Generic Default",
+    导出模型: bool = True,
+    写入清单: bool = True,
+) -> list[dict]:
+    """声明式批量生成多分类薄板注塑 DoE 清单与参数化 STEP 模型。"""
+    return build_thin_plate_dataset(
+        out_dir=输出目录,
+        categories=几何分类配置,
+        process_bounds=工艺边界,
+        std_process=标准工艺,
+        material=材料,
+        export_cad=导出模型,
+        write_csv=写入清单,
+    )
+
+
+def 批量求解数据集(
+    计划表: str,
+    工作目录: str,
+    网格类型: str = "双层面",
+    分析序列: str = "纯充填",
+    网格边长: float = 4.0,
+    物理场=("充填时间", "切换压力", "前沿温度"),
+    过程曲线=("入口压力曲线", "锁模力曲线"),
+    超时秒数: int = 300,
+    仅跑分类=None,
+    仅跑算例=None,
+    最多新跑: int = 0,
+    重连等待秒: float = 3.0,
+    会话工厂=None,
+) -> dict:
+    """批量求解数据集，内置断点续跑、分类台账归档与 COM 异常自动重连。"""
+    return run_batch_solve(
+        plan_csv=计划表,
+        work_dir=工作目录,
+        mesh_type=_映射网格类型(网格类型),
+        analysis_sequence=_映射分析序列(分析序列),
+        edge_length=网格边长,
+        fields=_映射物理场列表(物理场),
+        xy_curves=_映射物理场列表(过程曲线),
+        timeout=超时秒数,
+        categories=仅跑分类,
+        case_ids=仅跑算例,
+        limit=最多新跑,
+        reconnect_sleep=重连等待秒,
+        session_factory=会话工厂,
+    )
+
+
+def 验收并统计数据集(
+    工作目录: str,
+    总台账路径: str | None = None,
+    报告路径: str | None = None,
+    必选字段=None,
+    必选曲线=("inlet_pressure_curve", "clamp_force_curve"),
+    写入报告: bool = True,
+    打印报告: bool = True,
+) -> dict:
+    """全量离线验收并生成多维度分类统计报告（DATASET_SUMMARY.md）。"""
+    return audit_dataset(
+        work_dir=工作目录,
+        manifest_path=总台账路径,
+        summary_md_path=报告路径,
+        required_keys=必选字段,
+        required_curves=必选曲线,
+        write_report=写入报告,
+        print_report=打印报告,
+    )
+
+
+计算单案洁净几何 = compute_clean_geom_for_npz
+
+
+def 导出训练数据与先验缓存(
+    数据源列表: list[dict],
+    输出目录: str,
+    并行进程数: int = 4,
+    清单文件名: str = "thin_plate_v35_manifest.json",
+    plm根目录: str | None = None,
+) -> dict:
+    """批量将已求解 Moldflow 工程离线转为 Data V3.5 训练数据与 Hele-Shaw 先验缓存。"""
+    return export_v35_and_priors(
+        sources=数据源列表,
+        out_root=输出目录,
+        workers=并行进程数,
+        plm_root=plm根目录,
+        manifest_name=清单文件名,
+    )
+
+
+def 预计算洁净几何缓存(
+    清单路径: str,
+    缓存目录: str,
+    汇总路径: str | None = None,
+    球冠各向同性抽检: str = "dome_c194",
+    最低体积分数R2: float | None = 0.990,
+) -> dict:
+    """批量预计算各向同性洁净几何特征缓存并执行质量门禁断言。"""
+    return build_clean_geom_cache(
+        manifest_path=清单路径,
+        cache_dir=缓存目录,
+        summary_path=汇总路径,
+        dome_probe_substr=球冠各向同性抽检,
+        min_r2_vfrac=最低体积分数R2,
+    )
 
 
 def _映射物理场列表(物理场):
@@ -332,6 +464,18 @@ __all__ = [
     "生成圆柱弧板",
     "圆柱表面坐标",
     "生成球冠穹顶",
+    "球冠表面坐标",
+    "方板浇口坐标",
+    "长方板浇口坐标",
+    "三角板浇口坐标",
+    "圆柱弧板浇口坐标",
+    "球冠浇口坐标",
+    "生成薄板数据集清单",
+    "批量求解数据集",
+    "验收并统计数据集",
+    "导出训练数据与先验缓存",
+    "计算单案洁净几何",
+    "预计算洁净几何缓存",
     "导出STEP",
     "拉丁超立方采样",
 ]
